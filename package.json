@@ -1,0 +1,31 @@
+{
+  "name": "playwright-otc-framework",
+  "version": "1.0.0",
+  "description": "End-to-end test automation framework for an Order-to-Cash workflow using Playwright, TypeScript, and Newman (Postman API tests)",
+  "scripts": {
+    "test": "npx playwright test",
+    "test:ui": "npx playwright test tests/ui/",
+    "test:api": "npx newman run tests/api/otc-api-collection.json -e tests/api/env.json --reporters cli,json --reporter-json-export reports/api-results.json",
+    "test:headed": "npx playwright test --headed",
+    "test:debug": "npx playwright test --debug",
+    "test:report": "npx playwright show-report",
+    "lint": "npx eslint . --ext .ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.45.0",
+    "@types/node": "^20.14.0",
+    "dotenv": "^16.4.0",
+    "typescript": "^5.5.0"
+  },
+  "keywords": [
+    "playwright",
+    "typescript",
+    "test-automation",
+    "e2e",
+    "order-to-cash",
+    "page-object-model",
+    "qa"
+  ],
+  "author": "Vismay Bhatlawande",
+  "license": "MIT"
+}

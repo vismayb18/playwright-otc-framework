@@ -1,0 +1,151 @@
+{
+  "info": {
+    "name": "OTC API Tests",
+    "_postman_id": "otc-api-collection",
+    "description": "API-level validation for Order-to-Cash endpoints.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "POST /auth/login — valid credentials",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{ \"username\": \"{{username}}\", \"password\": \"{{password}}\" }" },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+            "pm.test('Returns auth token', () => {",
+            "  const json = pm.response.json();",
+            "  pm.expect(json.token).to.be.a('string');",
+            "  pm.environment.set('authToken', json.token);",
+            "});"
+          ]}}]
+        },
+        {
+          "name": "POST /auth/login — invalid credentials",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{ \"username\": \"invalid\", \"password\": \"wrong\" }" },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+            "pm.test('Returns error message', () => {",
+            "  const json = pm.response.json();",
+            "  pm.expect(json.error).to.be.a('string');",
+            "});"
+          ]}}]
+        }
+      ]
+    },
+    {
+      "name": "Orders",
+      "item": [
+        {
+          "name": "POST /orders — create order",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{ \"customerId\": \"CUST-001\", \"lineItems\": [{ \"productId\": \"PROD-101\", \"quantity\": 5, \"unitPrice\": 49.99 }] }" },
+            "url": { "raw": "{{baseUrl}}/orders", "host": ["{{baseUrl}}"], "path": ["orders"] }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+            "pm.test('Returns order ID', () => {",
+            "  const json = pm.response.json();",
+            "  pm.expect(json.orderId).to.match(/^ORD-/);",
+            "  pm.environment.set('orderId', json.orderId);",
+            "});",
+            "pm.test('Total is calculated correctly', () => {",
+            "  const json = pm.response.json();",
+            "  pm.expect(json.total).to.eql(249.95);",
+            "});"
+          ]}}]
+        },
+        {
+          "name": "GET /orders/:id — retrieve order",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }],
+            "url": { "raw": "{{baseUrl}}/orders/{{orderId}}", "host": ["{{baseUrl}}"], "path": ["orders", "{{orderId}}"] }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+            "pm.test('Order ID matches', () => {",
+            "  const json = pm.response.json();",
+            "  pm.expect(json.orderId).to.eql(pm.environment.get('orderId'));",
+            "});",
+            "pm.test('Has line items', () => {",
+            "  const json = pm.response.json();",
+            "  pm.expect(json.lineItems).to.be.an('array').that.is.not.empty;",
+            "});"
+          ]}}]
+        },
+        {
+          "name": "GET /orders — list orders (unauthorized)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/orders", "host": ["{{baseUrl}}"], "path": ["orders"] }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status is 401 without token', () => pm.response.to.have.status(401));"
+          ]}}]
+        }
+      ]
+    },
+    {
+      "name": "Payments",
+      "item": [
+        {
+          "name": "POST /payments — process payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{ \"orderId\": \"{{orderId}}\", \"amount\": 249.95, \"card\": { \"number\": \"4111111111111111\", \"expiry\": \"12/28\", \"cvv\": \"123\" } }" },
+            "url": { "raw": "{{baseUrl}}/payments", "host": ["{{baseUrl}}"], "path": ["payments"] }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+            "pm.test('Payment status is Success', () => {",
+            "  const json = pm.response.json();",
+            "  pm.expect(json.status).to.eql('Success');",
+            "  pm.environment.set('paymentId', json.paymentId);",
+            "});"
+          ]}}]
+        },
+        {
+          "name": "POST /payments/refund — process refund",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{ \"paymentId\": \"{{paymentId}}\", \"reason\": \"Customer cancellation\" }" },
+            "url": { "raw": "{{baseUrl}}/payments/refund", "host": ["{{baseUrl}}"], "path": ["payments", "refund"] }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+            "pm.test('Refund status is Refunded', () => {",
+            "  const json = pm.response.json();",
+            "  pm.expect(json.status).to.eql('Refunded');",
+            "});"
+          ]}}]
+        }
+      ]
+    }
+  ]
+}
